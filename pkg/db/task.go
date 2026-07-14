@@ -11,12 +11,60 @@ type Task struct {
 }
 
 func AddTask(task *Task) (int64, error) {
-	query := `INSERT INTO scheduler (date, title, comment, repeat) VALUES (?, ?, ?, ?)`
-	res, err := DB.Exec(query, task.Date, task.Title, task.Comment, task.Repeat)
+	query := `
+		INSERT INTO scheduler (date, title, comment, repeat)
+		VALUES (?, ?, ?, ?)`
+
+	res, err := DB.Exec(
+		query,
+		task.Date,
+		task.Title,
+		task.Comment,
+		task.Repeat,
+	)
 	if err != nil {
 		return 0, err
 	}
+
 	return res.LastInsertId()
+}
+
+func Tasks(limit int) ([]*Task, error) {
+	query := `
+		SELECT id, date, title, comment, repeat
+		FROM scheduler
+		ORDER BY date
+		LIMIT ?`
+
+	rows, err := DB.Query(query, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	tasks := make([]*Task, 0)
+
+	for rows.Next() {
+		var task Task
+
+		if err := rows.Scan(
+			&task.ID,
+			&task.Date,
+			&task.Title,
+			&task.Comment,
+			&task.Repeat,
+		); err != nil {
+			return nil, err
+		}
+
+		tasks = append(tasks, &task)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return tasks, nil
 }
 
 func GetTask(id string) (*Task, error) {
@@ -25,8 +73,15 @@ func GetTask(id string) (*Task, error) {
 	err := DB.QueryRow(`
 		SELECT id, date, title, comment, repeat
 		FROM scheduler
-		WHERE id = ?`, id).
-		Scan(&task.ID, &task.Date, &task.Title, &task.Comment, &task.Repeat)
+		WHERE id = ?`,
+		id,
+	).Scan(
+		&task.ID,
+		&task.Date,
+		&task.Title,
+		&task.Comment,
+		&task.Repeat,
+	)
 
 	if err != nil {
 		return nil, err
@@ -34,13 +89,21 @@ func GetTask(id string) (*Task, error) {
 
 	return &task, nil
 }
+
 func UpdateTask(task *Task) error {
 	query := `
 		UPDATE scheduler
 		SET date = ?, title = ?, comment = ?, repeat = ?
 		WHERE id = ?`
 
-	res, err := DB.Exec(query, task.Date, task.Title, task.Comment, task.Repeat, task.ID)
+	res, err := DB.Exec(
+		query,
+		task.Date,
+		task.Title,
+		task.Comment,
+		task.Repeat,
+		task.ID,
+	)
 	if err != nil {
 		return err
 	}
@@ -57,9 +120,11 @@ func UpdateTask(task *Task) error {
 	return nil
 }
 
-
 func DeleteTask(id string) error {
-	res, err := DB.Exec(`DELETE FROM scheduler WHERE id = ?`, id)
+	res, err := DB.Exec(
+		`DELETE FROM scheduler WHERE id = ?`,
+		id,
+	)
 	if err != nil {
 		return err
 	}
@@ -77,7 +142,11 @@ func DeleteTask(id string) error {
 }
 
 func UpdateDate(id string, date string) error {
-	res, err := DB.Exec(`UPDATE scheduler SET date = ? WHERE id = ?`, date, id)
+	res, err := DB.Exec(
+		`UPDATE scheduler SET date = ? WHERE id = ?`,
+		date,
+		id,
+	)
 	if err != nil {
 		return err
 	}

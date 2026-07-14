@@ -31,11 +31,24 @@ func Init(dbFile string) error {
 	}
 
 	if install {
-		if _, err = database.Exec(schema); err != nil {
+		if _, err := database.Exec(schema); err != nil {
+			if closeErr := database.Close(); closeErr != nil {
+				return closeErr
+			}
+
 			return err
 		}
 	}
 
 	DB = database
+
 	return nil
+}
+
+func Close() error {
+	if DB == nil {
+		return nil
+	}
+
+	return DB.Close()
 }

@@ -3,9 +3,11 @@ package api
 import (
 	"encoding/json"
 	"fmt"
-	"go_final_project/pkg/db"
+	"log"
 	"net/http"
 	"time"
+
+	"go_final_project/pkg/db"
 )
 
 type ErrorResp struct {
@@ -16,9 +18,23 @@ type AddTaskResp struct {
 	ID string `json:"id"`
 }
 
-func writeJSON(w http.ResponseWriter, data any) {
+func writeJSON(w http.ResponseWriter, status int, data any) error {
 	w.Header().Set("Content-Type", "application/json; charset=UTF-8")
-	json.NewEncoder(w).Encode(data)
+	w.WriteHeader(status)
+
+	return json.NewEncoder(w).Encode(data)
+}
+
+func respondJSON(w http.ResponseWriter, status int, data any) {
+	if err := writeJSON(w, status, data); err != nil {
+		log.Printf("failed to write JSON response: %v", err)
+	}
+}
+
+func writeError(w http.ResponseWriter, status int, err error) {
+	respondJSON(w, status, ErrorResp{
+		Error: err.Error(),
+	})
 }
 
 func checkDate(task *db.Task) error {
@@ -34,6 +50,7 @@ func checkDate(task *db.Task) error {
 	}
 
 	var next string
+
 	if task.Repeat != "" {
 		next, err = NextDate(now, task.Date, task.Repeat)
 		if err != nil {
@@ -63,7 +80,11 @@ func TaskHandler(w http.ResponseWriter, r *http.Request) {
 	case http.MethodDelete:
 		deleteTaskHandler(w, r)
 	default:
-		writeJSON(w, ErrorResp{Error: "unsupported method"})
+		writeError(
+			w,
+			http.StatusMethodNotAllowed,
+			fmt.Errorf("unsupported method"),
+		)
 	}
 }
 
@@ -71,25 +92,33 @@ func addTaskHandler(w http.ResponseWriter, r *http.Request) {
 	var task db.Task
 
 	if err := json.NewDecoder(r.Body).Decode(&task); err != nil {
-		writeJSON(w, ErrorResp{Error: err.Error()})
+		writeError(w, http.StatusBadRequest, err)
 		return
 	}
 
 	if task.Title == "" {
-		writeJSON(w, ErrorResp{Error: "Не указан заголовок задачи"})
+		writeError(
+			w,
+			http.StatusBadRequest,
+			fmt.Errorf("не указан заголовок задачи"),
+		)
 		return
 	}
 
 	if err := checkDate(&task); err != nil {
-		writeJSON(w, ErrorResp{Error: fmt.Sprint(err)})
+		writeError(w, http.StatusBadRequest, err)
 		return
 	}
 
 	id, err := db.AddTask(&task)
 	if err != nil {
-		writeJSON(w, ErrorResp{Error: err.Error()})
+		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
 
-	writeJSON(w, AddTaskResp{ID: fmt.Sprint(id)})
+	respondJSON(
+		w,
+		http.StatusCreated,
+		AddTaskResp{ID: fmt.Sprint(id)},
+	)
 }

@@ -11,8 +11,28 @@ import (
 const DateFormat = "20060102"
 
 func afterNow(date, now time.Time) bool {
-	d := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, time.Local)
-	n := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
+	d := time.Date(
+		date.Year(),
+		date.Month(),
+		date.Day(),
+		0,
+		0,
+		0,
+		0,
+		time.Local,
+	)
+
+	n := time.Date(
+		now.Year(),
+		now.Month(),
+		now.Day(),
+		0,
+		0,
+		0,
+		0,
+		time.Local,
+	)
+
 	return d.After(n)
 }
 
@@ -33,8 +53,10 @@ func NextDate(now time.Time, dstart string, repeat string) (string, error) {
 		if len(parts) != 1 {
 			return "", fmt.Errorf("invalid repeat")
 		}
+
 		for {
 			date = date.AddDate(1, 0, 0)
+
 			if afterNow(date, now) {
 				return date.Format(DateFormat), nil
 			}
@@ -52,6 +74,7 @@ func NextDate(now time.Time, dstart string, repeat string) (string, error) {
 
 		for {
 			date = date.AddDate(0, 0, days)
+
 			if afterNow(date, now) {
 				return date.Format(DateFormat), nil
 			}
@@ -63,6 +86,15 @@ func NextDate(now time.Time, dstart string, repeat string) (string, error) {
 }
 
 func NextDateHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(
+			w,
+			"Method Not Allowed",
+			http.StatusMethodNotAllowed,
+		)
+		return
+	}
+
 	nowStr := r.FormValue("now")
 	date := r.FormValue("date")
 	repeat := r.FormValue("repeat")
@@ -86,5 +118,7 @@ func NextDateHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Write([]byte(next))
+	if _, err := w.Write([]byte(next)); err != nil {
+		return
+	}
 }

@@ -1,11 +1,12 @@
 package main
 
 import (
-	"go_final_project/pkg/api"
-	"go_final_project/pkg/db"
 	"log"
 	"net/http"
 	"os"
+
+	"go_final_project/pkg/api"
+	"go_final_project/pkg/db"
 )
 
 func main() {
@@ -15,8 +16,15 @@ func main() {
 	}
 
 	if err := db.Init(dbFile); err != nil {
-		log.Fatal(err)
+		log.Printf("database initialization error: %v", err)
+		return
 	}
+
+	defer func() {
+		if err := db.Close(); err != nil {
+			log.Printf("database close error: %v", err)
+		}
+	}()
 
 	api.Init()
 
@@ -27,10 +35,9 @@ func main() {
 
 	http.Handle("/", http.FileServer(http.Dir("./web")))
 
-	log.Println("Server started on port", port)
+	log.Printf("Server started on port %s", port)
 
-	err := http.ListenAndServe(":"+port, nil)
-	if err != nil {
-		log.Fatal(err)
+	if err := http.ListenAndServe(":"+port, nil); err != nil {
+		log.Printf("server error: %v", err)
 	}
 }

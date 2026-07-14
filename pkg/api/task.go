@@ -2,66 +2,100 @@ package api
 
 import (
 	"encoding/json"
-	"go_final_project/pkg/db"
+	"fmt"
 	"net/http"
+
+	"go_final_project/pkg/db"
 )
 
 func getTaskHandler(w http.ResponseWriter, r *http.Request) {
 	id := r.FormValue("id")
+
 	if id == "" {
-		writeJSON(w, ErrorResp{Error: "Не указан идентификатор"})
+		writeError(
+			w,
+			http.StatusBadRequest,
+			fmt.Errorf("не указан идентификатор"),
+		)
 		return
 	}
 
 	task, err := db.GetTask(id)
 	if err != nil {
-		writeJSON(w, ErrorResp{Error: "Задача не найдена"})
+		writeError(
+			w,
+			http.StatusNotFound,
+			fmt.Errorf("задача не найдена"),
+		)
 		return
 	}
 
-	writeJSON(w, task)
+	respondJSON(w, http.StatusOK, task)
 }
+
 func updateTaskHandler(w http.ResponseWriter, r *http.Request) {
 	var task db.Task
 
 	if err := json.NewDecoder(r.Body).Decode(&task); err != nil {
-		writeJSON(w, ErrorResp{Error: err.Error()})
+		writeError(w, http.StatusBadRequest, err)
 		return
 	}
 
 	if task.ID == "" {
-		writeJSON(w, ErrorResp{Error: "Не указан идентификатор"})
+		writeError(
+			w,
+			http.StatusBadRequest,
+			fmt.Errorf("не указан идентификатор"),
+		)
 		return
 	}
 
 	if task.Title == "" {
-		writeJSON(w, ErrorResp{Error: "Не указан заголовок задачи"})
+		writeError(
+			w,
+			http.StatusBadRequest,
+			fmt.Errorf("не указан заголовок задачи"),
+		)
 		return
 	}
 
 	if err := checkDate(&task); err != nil {
-		writeJSON(w, ErrorResp{Error: err.Error()})
+		writeError(w, http.StatusBadRequest, err)
 		return
 	}
 
 	if err := db.UpdateTask(&task); err != nil {
-		writeJSON(w, ErrorResp{Error: "Задача не найдена"})
+		writeError(
+			w,
+			http.StatusNotFound,
+			fmt.Errorf("задача не найдена"),
+		)
 		return
 	}
 
-	writeJSON(w, map[string]any{})
+	respondJSON(w, http.StatusOK, map[string]any{})
 }
+
 func deleteTaskHandler(w http.ResponseWriter, r *http.Request) {
 	id := r.FormValue("id")
+
 	if id == "" {
-		writeJSON(w, ErrorResp{Error: "Не указан идентификатор"})
+		writeError(
+			w,
+			http.StatusBadRequest,
+			fmt.Errorf("не указан идентификатор"),
+		)
 		return
 	}
 
 	if err := db.DeleteTask(id); err != nil {
-		writeJSON(w, ErrorResp{Error: "Задача не найдена"})
+		writeError(
+			w,
+			http.StatusNotFound,
+			fmt.Errorf("задача не найдена"),
+		)
 		return
 	}
 
-	writeJSON(w, map[string]any{})
+	respondJSON(w, http.StatusOK, map[string]any{})
 }
